@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/storefront/cart-provider";
 import { calculateOrderTotals } from "@/lib/pricing";
@@ -13,21 +13,63 @@ import { refreshCartProductSnapshotsAction } from "@/lib/orders/actions";
 type CartOption = { id: string; name: string; hex_code?: string | null };
 
 export function CartView({ colors, materials, freeDeliveryEnabled, freeDeliveryMin }: { colors: CartOption[]; materials: CartOption[]; freeDeliveryEnabled: boolean; freeDeliveryMin: number }) {
-  const { items, setQuantity, setVariant, removeItem, ready, updateProductSnapshots } = useCart();
-  const [snapshotState, setSnapshotState] = useState<{ key: string; status: "ready" | "error" } | null>(null);
+  const { items, setQuantity, setVariant, removeItem, ready, snapshotCheck: lastSnapshotCheck, updateProductSnapshots, markSnapshotChecked } = useCart();
+  const [snapshotState, setSnapshotState] = useState<{ key: string; status: "checking" | "ready" | "error" } | null>(null);
   const [unavailableIds, setUnavailableIds] = useState<string[]>([]);
   const [pricesWereUpdated, setPricesWereUpdated] = useState(false);
   const [retryNumber, setRetryNumber] = useState(0);
+  const [showSnapshotStatus, setShowSnapshotStatus] = useState(false);
+  const mountedRef = useRef(false);
+  const currentProductIdsKeyRef = useRef("");
+  const verificationRunRef = useRef(0);
   const productIdsKey = [...new Set(items.map((item) => item.productId))].sort().join(",");
-  const snapshotCheck = !productIdsKey ? "ready" : snapshotState?.key === productIdsKey ? snapshotState.status : "checking";
+  const currentIds = productIdsKey ? productIdsKey.split(",") : [];
+  const lastCheckedIds = lastSnapshotCheck?.key ? new Set(lastSnapshotCheck.key.split(",")) : null;
+  const lastSnapshotCoversCurrentProducts = Boolean(lastCheckedIds && currentIds.length > 0 && currentIds.every((id) => lastCheckedIds.has(id)));
+  const currentSnapshotStatus = snapshotState?.key === productIdsKey ? snapshotState.status : null;
+  const snapshotCheck = !productIdsKey
+    ? "ready"
+    : currentSnapshotStatus === "checking"
+      ? "checking"
+      : currentSnapshotStatus === "error"
+        ? "error"
+        : currentSnapshotStatus === "ready"
+          ? "ready"
+          : "checking";
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      verificationRunRef.current += 1;
+    };
+  }, []);
   useEffect(() => {
     if (!ready) return;
+    currentProductIdsKeyRef.current = productIdsKey;
     if (!productIdsKey) return;
-    let active = true;
-    void refreshCartProductSnapshotsAction(productIdsKey.split(",")).then((result) => {
-      if (!active) return;
+    const isFresh = Boolean(lastSnapshotCheck && lastSnapshotCoversCurrentProducts && Date.now() - lastSnapshotCheck.checkedAt < 5 * 60 * 1000);
+    if (isFresh) {
+      queueMicrotask(() => {
+        if (mountedRef.current && currentProductIdsKeyRef.current === productIdsKey) setSnapshotState({ key: productIdsKey, status: "ready" });
+      });
+      return;
+    }
+
+    const requestedKey = productIdsKey;
+    const runId = ++verificationRunRef.current;
+    queueMicrotask(() => {
+      if (mountedRef.current && verificationRunRef.current === runId) setSnapshotState({ key: requestedKey, status: "checking" });
+    });
+    const statusTimer = window.setTimeout(() => {
+      if (mountedRef.current && verificationRunRef.current === runId) setShowSnapshotStatus(true);
+    }, 2000);
+    const hideStatusTimer = window.setTimeout(() => setShowSnapshotStatus(false), 0);
+    void refreshCartProductSnapshotsAction(requestedKey.split(",")).then((result) => {
+      if (!mountedRef.current || verificationRunRef.current !== runId) return;
+      window.clearTimeout(statusTimer);
+      setShowSnapshotStatus(false);
       if (!result.ok) {
-        setSnapshotState({ key: productIdsKey, status: "error" });
+        setSnapshotState({ key: currentProductIdsKeyRef.current, status: "error" });
         return;
       }
       const latestById = new Map(result.products.map((product) => [product.id, product]));
@@ -37,13 +79,23 @@ export function CartView({ colors, materials, freeDeliveryEnabled, freeDeliveryM
       }));
       updateProductSnapshots(result.products);
       const availableIds = new Set(result.products.filter((product) => product.isActive).map((product) => product.id));
-      setUnavailableIds(productIdsKey.split(",").filter((id) => !availableIds.has(id)));
-      setSnapshotState({ key: productIdsKey, status: "ready" });
-    }).catch(() => { if (active) setSnapshotState({ key: productIdsKey, status: "error" }); });
-    return () => { active = false; };
+      const currentKey = currentProductIdsKeyRef.current;
+      setUnavailableIds(currentKey.split(",").filter((id) => !availableIds.has(id)));
+      setSnapshotState({ key: currentKey, status: "ready" });
+      markSnapshotChecked(currentKey);
+    }).catch(() => {
+      if (!mountedRef.current || verificationRunRef.current !== runId) return;
+      window.clearTimeout(statusTimer);
+      setShowSnapshotStatus(false);
+      setSnapshotState({ key: currentProductIdsKeyRef.current, status: "error" });
+    });
+    return () => {
+      window.clearTimeout(statusTimer);
+      window.clearTimeout(hideStatusTimer);
+    };
   // Check only when opening the cart or when its set of product IDs changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, productIdsKey, retryNumber, updateProductSnapshots]);
+  }, [ready, productIdsKey, retryNumber, lastSnapshotCheck, lastSnapshotCoversCurrentProducts, updateProductSnapshots, markSnapshotChecked]);
   const unavailableItems = items.filter((item) => unavailableIds.includes(item.productId));
   const canCheckout = snapshotCheck === "ready" && unavailableItems.length === 0;
   const totals = useMemo(
@@ -145,7 +197,7 @@ export function CartView({ colors, materials, freeDeliveryEnabled, freeDeliveryM
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-teal-100"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, freeDeliveryMin > 0 ? (totals.finalTotalOldYer / freeDeliveryMin) * 100 : 100)}%` }} /></div>
           </div>
         </div> : null}
-        {snapshotCheck === "checking" ? <p role="status" className="mb-3 text-center text-sm text-muted">جارٍ التحقق من الأسعار الحالية…</p> : null}
+        {snapshotCheck === "checking" && showSnapshotStatus ? <p role="status" className="mb-3 text-center text-sm text-muted">لحظة، نحدّث سلتك…</p> : null}
         {snapshotCheck === "error" ? <p className="mb-3 text-center text-sm text-rose-700">تعذر التحقق من الأسعار. <button type="button" onClick={() => setRetryNumber((value) => value + 1)} className="underline">إعادة المحاولة</button></p> : null}
         {unavailableItems.length > 0 ? <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><p>أزل المنتجات غير المتاحة قبل إتمام الطلب:</p>{unavailableItems.map((item) => <p key={item.productId} className="mt-1">{item.name} <button type="button" className="underline" onClick={() => removeItem(item.productId, item.colorId, item.materialId)}>إزالة</button></p>)}</div> : null}
         <div className="hidden lg:block">
@@ -162,7 +214,7 @@ export function CartView({ colors, materials, freeDeliveryEnabled, freeDeliveryM
             <p className="text-xs font-medium text-muted">ملخص الطلب · {items.length} منتجات</p>
             <p className="inline-flex items-baseline gap-1.5 text-text"><span className="text-base font-bold tabular-nums">{formatIntegerWestern(totals.finalTotalOldYer)}</span><span className="text-xs font-medium text-muted">ر.ي قديم</span></p>
           </div>
-          {canCheckout ? <Link href="/checkout" className="flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-primary-hover">متابعة إلى إتمام الطلب</Link> : <button type="button" disabled className="flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-300 px-4 py-3 text-sm font-bold text-slate-600">{snapshotCheck === "checking" ? "جارٍ التحقق من الأسعار…" : "إتمام الطلب غير متاح مؤقتًا"}</button>}
+          {canCheckout ? <Link href="/checkout" className="flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-primary-hover">متابعة إلى إتمام الطلب</Link> : <button type="button" disabled className="flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-300 px-4 py-3 text-sm font-bold text-slate-600">إتمام الطلب غير متاح مؤقتًا</button>}
         </div>
       </div>
     </div>

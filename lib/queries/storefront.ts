@@ -441,7 +441,6 @@ export type CartProductSnapshot = {
   id: string;
   name: string;
   slug: string;
-  image: string | null;
   basePriceOldYer: number;
   discountPercent: number | null;
   isActive: boolean;
@@ -453,22 +452,17 @@ const getCachedCartProductSnapshots = cachePublicQuery(
     if (ids.length === 0) return [];
     const { data, error } = await supabase
       .from("products")
-      .select("id, name, slug, base_price_old_yer, discount_percent, is_active, product_images(storage_path, is_main)")
+      .select("id, name, slug, base_price_old_yer, discount_percent, is_active")
       .in("id", ids);
     if (error) throw error;
-    return (data ?? []).map((product) => {
-      const images = product.product_images as { storage_path: string; is_main: boolean }[] | null;
-      const main = images?.find((image) => image.is_main) ?? images?.[0];
-      return {
+    return (data ?? []).map((product) => ({
         id: product.id,
         name: product.name,
         slug: product.slug,
-        image: main?.storage_path ?? null,
         basePriceOldYer: Number(product.base_price_old_yer),
         discountPercent: product.discount_percent == null ? null : Number(product.discount_percent),
         isActive: Boolean(product.is_active),
-      };
-    });
+      }));
   },
   [STOREFRONT_PRODUCTS_CACHE_TAG],
 );

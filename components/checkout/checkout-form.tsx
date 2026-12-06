@@ -120,7 +120,6 @@ export function CheckoutForm({
           ...current,
           name: latest.name,
           slug: latest.slug,
-          image: latest.image,
           basePriceOldYer: latest.basePriceOldYer,
           discountPercent: latest.discountPercent,
         } : current);
@@ -223,7 +222,7 @@ export function CheckoutForm({
               updateProductSnapshots(result.products);
               if (directItem) {
                 const latest = byId.get(directItem.productId);
-                if (latest?.isActive) setDirectItem((current) => current ? { ...current, name: latest.name, slug: latest.slug, image: latest.image, basePriceOldYer: latest.basePriceOldYer, discountPercent: latest.discountPercent } : current);
+                if (latest?.isActive) setDirectItem((current) => current ? { ...current, name: latest.name, slug: latest.slug, basePriceOldYer: latest.basePriceOldYer, discountPercent: latest.discountPercent } : current);
               }
               const availableIds = new Set(result.products.filter((product) => product.isActive).map((product) => product.id));
               setUnavailableIds(productIdsKey.split(",").filter((id) => !availableIds.has(id)));

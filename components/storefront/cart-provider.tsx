@@ -20,16 +20,17 @@ export type CartItem = {
 };
 
 const STORAGE_KEY = "taiz-printer-cart-v1";
-
 type CartContextValue = {
   items: CartItem[];
   ready: boolean;
+  snapshotCheck: { key: string; checkedAt: number } | null;
   addItem: (item: CartItem) => void;
   setQuantity: (productId: string, colorId: string | null, materialId: string | null, quantity: number) => void;
   setVariant: (productId: string, colorId: string | null, materialId: string | null, nextColorId: string | null, nextColorName: string, nextMaterialId: string | null, nextMaterialName: string) => void;
   removeItem: (productId: string, colorId: string | null, materialId: string | null) => void;
   replaceWith: (item: CartItem) => void;
   updateProductSnapshots: (products: CartProductSnapshot[]) => void;
+  markSnapshotChecked: (key: string) => void;
   clear: () => void;
   count: number;
 };
@@ -80,6 +81,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [addedItem, setAddedItem] = useState<CartItem | null>(null);
   const [ready, setReady] = useState(false);
+  const [snapshotCheck, setSnapshotCheck] = useState<{ key: string; checkedAt: number } | null>(null);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -154,11 +156,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         ...item,
         name: product.name,
         slug: product.slug,
-        image: product.image,
         basePriceOldYer: product.basePriceOldYer,
         discountPercent: product.discountPercent,
       } : item;
     }));
+  }, []);
+  const markSnapshotChecked = useCallback((key: string) => {
+    setSnapshotCheck({ key, checkedAt: Date.now() });
   }, []);
   const clear = useCallback(() => setItems([]), []);
 
@@ -166,16 +170,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => ({
       items,
       ready,
+      snapshotCheck,
       addItem,
       setQuantity,
       setVariant,
       removeItem,
       replaceWith,
       updateProductSnapshots,
+      markSnapshotChecked,
       clear,
       count: items.reduce((sum, item) => sum + item.quantity, 0),
     }),
-    [items, ready, addItem, setQuantity, setVariant, removeItem, replaceWith, updateProductSnapshots, clear],
+    [items, ready, snapshotCheck, addItem, setQuantity, setVariant, removeItem, replaceWith, updateProductSnapshots, markSnapshotChecked, clear],
   );
 
   return (

@@ -77,13 +77,10 @@ export async function createOrderFromCheckout(
     .in("id", productIds);
   if (productError || !products) return { ok: false, error: "تعذر التحقق من الأسعار الحالية. حاول مرة أخرى." };
   const latestProducts: CartProductSnapshot[] = products.map((product) => {
-    const images = product.product_images as { storage_path: string; is_main: boolean }[] | null;
-    const main = images?.find((image) => image.is_main) ?? images?.[0];
     return {
       id: product.id,
       name: product.name,
       slug: product.slug,
-      image: main?.storage_path ?? null,
       basePriceOldYer: Number(product.base_price_old_yer),
       discountPercent: product.discount_percent == null ? null : Number(product.discount_percent),
       isActive: Boolean(product.is_active),
