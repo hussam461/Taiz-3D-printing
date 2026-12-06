@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/storefront/cart-provider";
+import { ColorOptionsScroller } from "@/components/storefront/color-options-scroller";
 import { QuantityStepper } from "@/components/storefront/quantity-stepper";
 import { discountedUnitPrice } from "@/lib/pricing";
 import { formatOldYer } from "@/lib/formatting/money";
@@ -87,7 +88,7 @@ export function ProductPurchase({
         </fieldset>
         {colors.length > 0 ? <fieldset className="min-w-0 max-w-full space-y-2 rounded-xl border border-border bg-white p-3">
           <legend className="text-sm font-semibold text-text">اللون</legend>
-          <div className="storefront-color-options w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 touch-pan-x">
+          <ColorOptionsScroller>
             <div className="flex w-max min-w-full flex-nowrap items-center justify-start gap-2 whitespace-nowrap sm:gap-3">
             {orderedColors.map((color) => {
               const selected = colorId === color.id;
@@ -100,7 +101,7 @@ export function ProductPurchase({
               </button>;
             })}
             </div>
-          </div>
+          </ColorOptionsScroller>
         </fieldset> : null}
         {materials.length > 0 ? <fieldset className="space-y-2">
           <legend className="text-sm font-medium">الخامة</legend>

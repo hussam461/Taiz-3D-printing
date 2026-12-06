@@ -143,22 +143,11 @@ summary {
   overflow-anchor: none;
   overscroll-behavior-x: contain;
   scroll-behavior: auto;
-  scrollbar-width: auto;
-  scrollbar-color: #0d9488 #e2e8f0;
+  scrollbar-width: none;
 }
 
 .storefront-color-options::-webkit-scrollbar {
-  height: 8px;
-}
-
-.storefront-color-options::-webkit-scrollbar-track {
-  border-radius: 9999px;
-  background: #e2e8f0;
-}
-
-.storefront-color-options::-webkit-scrollbar-thumb {
-  border-radius: 9999px;
-  background: #0d9488;
+  display: none;
 }
 
 @keyframes cart-toast-progress {
