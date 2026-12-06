@@ -175,7 +175,7 @@ export function CartView({ colors, materials, freeDeliveryEnabled, freeDeliveryM
                     ×
                   </button>
               </div>
-              <div className="col-start-1 row-start-2 flex min-w-0 items-center justify-self-start border-b border-border pb-2 sm:col-start-1 sm:row-start-2 sm:border-0 sm:pb-0">
+              <div className="col-start-1 row-start-2 flex min-w-0 items-center justify-self-center border-b border-border pb-2 sm:col-start-2 sm:row-start-2 sm:justify-self-center sm:border-0 sm:pb-0">
                 <QuantityStepper quantity={item.quantity} onChange={(value) => setQuantity(item.productId, item.colorId, item.materialId, value)} className="w-32 sm:w-36" />
               </div>
               <div className="col-start-2 row-start-2 flex min-w-0 max-w-full items-center justify-self-end border-b border-border pb-2 text-left sm:col-start-3 sm:row-start-2 sm:max-w-56 sm:items-start sm:border-0 sm:pb-0">
