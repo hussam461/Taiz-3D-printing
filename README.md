@@ -1,64 +1,126 @@
 # Taiz 3D Printing Store
 
-متجر إلكتروني عربي للطباعة ثلاثية الأبعاد، يتيح للعملاء استعراض المنتجات وطلبها، ويوفر لوحة إدارة لمحتوى المتجر والمنتجات والطلبات.
+An Arabic storefront and admin platform for a 3D printing business in Yemen. Customers can browse products and place orders, while administrators manage the catalog, orders, payments, and store content. The storefront is responsive and supports right-to-left (RTL) layouts.
 
-## المزايا
+**Live store:** [taiz3dprinting.dev](https://taiz3dprinting.dev/)
 
-- استعراض المنتجات والتصنيفات والبحث والترتيب.
-- سلة مشتريات وإتمام الطلب.
-- خيارات ألوان وخامات بحسب إعدادات المنتج.
-- إدارة مناطق التوصيل ورسومها والشحن المجاني.
-- لوحة لإدارة المنتجات والتصنيفات والطلبات وإعدادات المتجر.
-- واجهة عربية متجاوبة باتجاه RTL.
+## Features
 
-## التقنيات
+- Browse, search, and sort products and categories.
+- Add products to a cart and place orders with server-side pricing and delivery calculations.
+- Manage products, product images, categories, offers, and storefront content.
+- Manage orders, review payment proofs, and track order status.
+- Configure delivery areas, currencies, payment accounts, and store information.
+- Submit custom 3D printing inquiries through WhatsApp.
+- Arabic RTL storefront with customer-facing policy pages.
 
-- Next.js
-- React
-- TypeScript
-- Supabase
-- Vitest
+## Tech stack
 
-## المتطلبات
+- Next.js App Router, React, and TypeScript.
+- Supabase Auth, PostgreSQL, and Storage.
+- Zod for input validation and Vitest for tests.
+- Tailwind CSS for styling.
 
-- Node.js وnpm.
-- مشروع Supabase وإمكانية الوصول إلى بياناته.
+## Engineering highlights
 
-## الإعداد والتشغيل محليًا
+- Checkout validates current product and delivery data on the server and calculates the order total there; client-submitted prices are not treated as authoritative.
+- An idempotency key prevents repeat submissions from creating duplicate orders. Orders retain snapshots of the prices, currency, delivery, payment account, and product details used at checkout.
+- Supabase Row Level Security (RLS) protects database access. Admin access requires multi-factor authentication (MFA).
+- Upstash rate limits selected flows: admin login, checkout, payment-proof upload, and product search.
 
-1. افتح الطرفية داخل مجلد المشروع.
-2. ثبّت الاعتماديات:
+## Architecture overview
+
+```mermaid
+flowchart LR
+    Browser[Customer or admin browser] --> Next[Next.js App Router<br/>Server Components, Server Actions, Route Handlers]
+    Next -->|server-side data access| Supabase[Supabase<br/>Auth, PostgreSQL, Storage]
+    Next -->|rate-limit checks for selected flows| Upstash[Upstash Redis]
+    Browser <-->|MFA authentication| Supabase
+```
+
+## Testing and quality
+
+The Vitest suite covers pricing rules (discounts, delivery, and currency conversion), product and image validation, order-balance rules, and selected admin configuration and content validation. Use the commands below to run the automated checks and create a production build.
+
+## Performance and SEO
+
+- Public storefront data uses tagged caching, with cache revalidation after relevant admin updates.
+- The app generates a sitemap that includes published product pages and provides `robots.txt`.
+- Product pages include canonical metadata and Product structured data.
+
+## Project status
+
+The storefront is deployed and available at [taiz3dprinting.dev](https://taiz3dprinting.dev/). The live link demonstrates the customer storefront; administrative features require authorized access.
+
+## Project structure
+
+```text
+app/          Application routes, pages, and API handlers
+components/   UI components grouped by area
+lib/          Order, pricing, authentication, storage, and query logic
+supabase/     Database schema, migrations, and seed data
+tests/        Unit tests for business logic and validation
+types/        Shared TypeScript types
+```
+
+## Requirements
+
+- Node.js and npm.
+- A Supabase project.
+- Upstash Redis for production rate limiting. It is optional for local development.
+
+## Local setup
+
+1. Install dependencies:
 
    ```bash
    npm install
    ```
 
-3. أنشئ ملف الإعداد المحلي بنسخ `.env.example` إلى `.env.local`:
+2. Copy `.env.example` to `.env.local` and add your Supabase project credentials:
 
    ```powershell
    Copy-Item .env.example .env.local
    ```
 
-4. أضف بيانات اتصال Supabase إلى `.env.local`. لا ترفع هذا الملف إلى GitHub ولا تشارك مفاتيحه.
-5. جهّز قاعدة البيانات باستخدام `supabase/schema.sql`، ثم طبّق ملفات `supabase/migrations/` بالترتيب. يمكن استخدام `supabase/seed.sql` لإضافة بيانات تجريبية.
-6. شغّل التطبيق:
+   The required public variables are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Set `SUPABASE_SERVICE_ROLE_KEY` for server-side operations that require elevated database access. Keep this key secret and never expose it through a `NEXT_PUBLIC_` variable.
+
+   `NEXT_PUBLIC_SITE_URL` sets the site URL used for metadata and the sitemap. The Upstash variables are optional during local development. In production, configure them to enable rate limiting. If Upstash is missing or unavailable, admin login requests are rejected, while rate limits for the other protected operations are not enforced. Verify the Redis connection before deployment.
+
+3. Set up the database:
+
+   - For a new Supabase project, use `supabase/schema.sql` as the current schema baseline.
+   - For an existing database, apply only migrations from `supabase/migrations/` that have not already been applied, in chronological filename order. Do not rerun the baseline schema against an existing database.
+   - `supabase/seed.sql` contains optional development data and is not required to run the application.
+
+   Run SQL in the appropriate Supabase environment. Review the Row Level Security (RLS) and Storage policies before using real data.
+
+4. Start the development server:
 
    ```bash
    npm run dev
    ```
 
-7. افتح [http://localhost:3000](http://localhost:3000).
+5. Open [http://localhost:3000](http://localhost:3000).
 
-## فحوصات المشروع
+## Checks and production build
 
 ```bash
-npm run lint
-npm test
-npm run build
+npm run lint      # Run ESLint
+npm test          # Run Vitest
+npx tsc --noEmit  # Check TypeScript types
+npm run build     # Create a production build
 ```
 
-## الأمان
+To run the production build locally:
 
-- لا تضع مفاتيح أو كلمات مرور أو بيانات سرية في الملفات المرفوعة.
-- ملف `.env.local` مخصص للإعداد المحلي ومستثنى من Git.
-- راجع سياسات الوصول والتخزين في Supabase قبل نشر التطبيق.
+```bash
+npm run start
+```
+
+## Security notes
+
+- Never commit `.env.local` or other secret credentials.
+- Keep the Supabase service role key on the server only.
+- Database access is governed by Supabase RLS policies; review them when configuring an environment.
+- Use development data during local work. Review `supabase/seed.sql` before running it against any production database.
