@@ -27,14 +27,14 @@ insert into public.free_delivery_settings (id, is_enabled, min_order_value_old_y
 values (1, true, 50000)
 on conflict (id) do nothing;
 
-insert into public.colors (name, is_default, is_active, sort_order)
+insert into public.colors (name, hex_code, is_default, is_active, sort_order)
 select * from (values
-  ('لون المنتج الحالي', true, true, 0),
-  ('أبيض', false, true, 1),
-  ('أسود', false, true, 2),
-  ('أزرق', false, true, 3),
-  ('أحمر', false, true, 4)
-) as v(name, is_default, is_active, sort_order)
+  ('لون المنتج الحالي', '#64748b', true, true, 0),
+  ('أبيض', '#ffffff', false, true, 1),
+  ('أسود', '#111111', false, true, 2),
+  ('أزرق', '#3b82f6', false, true, 3),
+  ('أحمر', '#ef4444', false, true, 4)
+) as v(name, hex_code, is_default, is_active, sort_order)
 where not exists (select 1 from public.colors);
 
 insert into public.materials (name, is_default, is_active, sort_order)

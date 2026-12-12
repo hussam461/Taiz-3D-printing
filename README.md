@@ -89,11 +89,11 @@ types/        Shared TypeScript types
 
 3. Set up the database:
 
-   - For a new Supabase project, use `supabase/schema.sql` as the current schema baseline.
-   - For an existing database, apply only migrations from `supabase/migrations/` that have not already been applied, in chronological filename order. Do not rerun the baseline schema against an existing database.
-   - `supabase/seed.sql` contains optional development data and is not required to run the application.
+   - **New Supabase project:** run `supabase/schema.sql` once to create the current database structure. Optionally run `supabase/seed.sql` for development data; review its sample store and payment details before using them anywhere else.
+   - **Existing Supabase project:** do not run the baseline schema. Check which migrations have already been applied, then run only the pending files from `supabase/migrations/` in chronological filename order. Record each successful migration and do not rerun applied files.
+   - **Admin access:** create the user in Supabase Auth, add that user's UUID to `public.admin_profiles`, and complete MFA setup before using the admin console.
 
-   Run SQL in the appropriate Supabase environment. Review the Row Level Security (RLS) and Storage policies before using real data.
+   Run SQL in the intended Supabase environment. Review the Row Level Security (RLS) and Storage policies before using real data.
 
 4. Start the development server:
 

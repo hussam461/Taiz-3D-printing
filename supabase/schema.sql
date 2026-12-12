@@ -284,6 +284,27 @@ create table if not exists public.homepage_benefits (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.custom_order_content (
+  id smallint primary key default 1 check (id = 1),
+  eyebrow text not null default 'تصنيع حسب فكرتك',
+  title text not null default 'حوّل فكرتك إلى قطعة مطبوعة ثلاثيًا',
+  description text not null default 'لديك فكرة أو تصميم أو صورة وتحتاج إلى تنفيذها؟ تواصل معنا عبر واتساب، وسنراجع التفاصيل معك ونقترح طريقة التنفيذ المناسبة.',
+  whatsapp_message text not null default 'مرحبًا، أريد طلب طباعة ثلاثية الأبعاد مخصّصة.',
+  response_time text not null default 'نراجع التفاصيل ونرد عليك بأقرب وقت ممكن.',
+  process_title text not null default 'كيف يتم طلبك؟',
+  process_description text not null default 'ثلاث خطوات واضحة من إرسال الفكرة حتى تأكيد التنفيذ.',
+  steps jsonb not null default '[{"title":"شارك فكرتك","description":"أرسل وصفًا مختصرًا لما تريد طباعته أو أرفق صورة أو تصميمًا في المحادثة."},{"title":"نراجع التفاصيل","description":"نراجع الفكرة وإمكانية التنفيذ والخامة المناسبة، ثم نوضح لك أي تفاصيل لازمة."},{"title":"نؤكد السعر والمدة","description":"يتم الاتفاق على السعر ومدة الإنتاج وطريقة التسليم قبل بدء التنفيذ."}]'::jsonb,
+  materials_title text not null default 'ما الذي يمكنك إرساله؟',
+  materials_description text not null default 'أرسل وصفًا للفكرة، صورة مرجعية، رسمًا، أو ملف تصميم جاهز. الطلبات المخصصة لا تُسعّر تلقائيًا من السلة؛ يتم تحديد السعر والتفاصيل بعد مراجعة الطلب.',
+  materials jsonb not null default '["فكرة أو وصف للقطعة","صورة أو رسم مرجعي","ملف تصميم جاهز","الخامة واللون المطلوبان"]'::jsonb,
+  note text not null default 'هذا المسار مخصص للطلبات التي تحتاج مراجعة وتسعيرًا يدويًا. لا يتم تأكيد الطلب أو بدء التصنيع قبل الاتفاق معك على السعر والتفاصيل.',
+  updated_at timestamptz not null default now()
+);
+
+insert into public.custom_order_content (id)
+values (1)
+on conflict (id) do nothing;
+
 create table if not exists public.legal_pages (
   slug text primary key,
   title text not null,
@@ -421,8 +442,10 @@ alter table public.payment_accounts enable row level security;
 alter table public.store_settings enable row level security;
 alter table public.contact_settings enable row level security;
 alter table public.faq_items enable row level security;
+alter table public.homepage_benefits enable row level security;
 alter table public.legal_pages enable row level security;
 alter table public.homepage_slides enable row level security;
+alter table public.custom_order_content enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 alter table public.payment_proofs enable row level security;
@@ -703,6 +726,8 @@ drop policy if exists faq_public_read on public.faq_items;
 create policy faq_public_read on public.faq_items for select using (is_published = true or public.is_admin());
 drop policy if exists homepage_benefits_public_read on public.homepage_benefits;
 create policy homepage_benefits_public_read on public.homepage_benefits for select using (is_published = true or public.is_admin());
+drop policy if exists custom_order_content_public_read on public.custom_order_content;
+create policy custom_order_content_public_read on public.custom_order_content for select using (true);
 drop policy if exists legal_public_read on public.legal_pages;
 create policy legal_public_read on public.legal_pages for select using (true);
 drop policy if exists homepage_slides_public_read on public.homepage_slides;
@@ -763,6 +788,8 @@ drop policy if exists faq_admin_write on public.faq_items;
 create policy faq_admin_write on public.faq_items for all using (public.is_admin()) with check (public.is_admin());
 drop policy if exists homepage_benefits_admin_write on public.homepage_benefits;
 create policy homepage_benefits_admin_write on public.homepage_benefits for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists custom_order_content_admin_write on public.custom_order_content;
+create policy custom_order_content_admin_write on public.custom_order_content for all using (public.is_admin()) with check (public.is_admin());
 drop policy if exists legal_admin_write on public.legal_pages;
 create policy legal_admin_write on public.legal_pages for all using (public.is_admin()) with check (public.is_admin());
 drop policy if exists homepage_slides_admin_write on public.homepage_slides;
@@ -774,7 +801,7 @@ grant select on table
   public.categories, public.products, public.product_images, public.colors, public.materials,
   public.delivery_areas, public.free_delivery_settings, public.currencies, public.exchange_rates,
   public.payment_accounts, public.store_settings, public.contact_settings, public.faq_items, public.homepage_benefits,
-  public.legal_pages, public.homepage_slides
+  public.legal_pages, public.homepage_slides, public.custom_order_content
 to anon;
 grant select, insert, update, delete on table
   public.categories, public.products, public.product_images, public.colors, public.materials,
@@ -782,6 +809,7 @@ grant select, insert, update, delete on table
   public.payment_accounts, public.store_settings, public.contact_settings, public.faq_items, public.homepage_benefits,
   public.legal_pages, public.homepage_slides
 to authenticated;
+grant select, insert, update on table public.custom_order_content to authenticated;
 grant select, update on table public.orders to authenticated;
 grant select on table public.order_items, public.admin_profiles to authenticated;
 grant select, update, delete on table public.payment_proofs to authenticated;
