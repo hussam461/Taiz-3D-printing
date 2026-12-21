@@ -7,6 +7,7 @@ import {
 import { ALLOWED_PROOF_TYPES, MAX_PROOF_BYTES } from "@/types/domain";
 import { hasValidPaymentProofSignature } from "@/lib/validation/payment-proof";
 import type { CartProductSnapshot } from "@/lib/queries/storefront";
+import { sendTelegramOrderNotification } from "@/lib/notifications/telegram";
 
 export type CreateOrderResult =
   | {
@@ -342,6 +343,27 @@ export async function createOrderFromCheckout(
     to_status: "pending",
     note: "تم إنشاء الطلب",
   });
+
+  const telegramResult = await sendTelegramOrderNotification({
+    reference,
+    customerName: input.customerName,
+    customerPhone: input.customerPhone,
+    depositAmount: payableDeposit,
+    paymentCurrency: input.paymentCurrency,
+    items: itemsPayload.map((item) => ({
+      name: String(item.snapshot.name),
+      quantity: item.quantity,
+      colorName: item.color_name,
+      imagePath: item.snapshot.image,
+    })),
+  });
+  if (!telegramResult.ok) {
+    console.error("Telegram order notification failed", {
+      orderId,
+      reference,
+      reason: telegramResult.reason,
+    });
+  }
 
   return {
     ok: true,

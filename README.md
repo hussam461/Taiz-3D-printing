@@ -87,6 +87,8 @@ types/        Shared TypeScript types
 
    `NEXT_PUBLIC_SITE_URL` sets the site URL used for metadata and the sitemap. The Upstash variables are optional during local development. In production, configure them to enable rate limiting. If Upstash is missing or unavailable, admin login requests are rejected, while rate limits for the other protected operations are not enforced. Verify the Redis connection before deployment.
 
+   To receive a Telegram notification after every new order, create a Telegram bot and set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the server environment. Add the bot to the target chat and use the chat's numeric ID. Telegram notifications are optional; checkout continues normally if they are not configured or Telegram is unavailable.
+
 3. Set up the database:
 
    - **New Supabase project:** run `supabase/schema.sql` once to create the current database structure. Optionally run `supabase/seed.sql` for development data; review its sample store and payment details before using them anywhere else.
